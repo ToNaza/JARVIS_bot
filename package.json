@@ -1,0 +1,11 @@
+{
+  "name": "tg-helper",
+  "version": "1.0.0",
+  "private": true,
+  "engines": { "node": "22.x" },
+  "scripts": { "build": "node scripts/build.js" },
+  "dependencies": {
+    "@ffmpeg/core": "0.12.6",
+    "@ffmpeg/ffmpeg": "0.12.10"
+  }
+}
