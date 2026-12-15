@@ -32,7 +32,7 @@ from pydantic import BaseModel
 # ---------------------------------------------------------------- настройки
 BOT_TOKEN = os.environ["BOT_TOKEN"]
 BACKEND_SECRET = os.environ.get("BACKEND_SECRET", "")
-PUBLIC_URL = os.environ.get("PUBLIC_URL", "").rstrip("/")
+PUBLIC_URL = (os.environ.get("PUBLIC_URL") or os.environ.get("RENDER_EXTERNAL_URL") or "").rstrip("/")
 ORIGINS = [o.strip().rstrip("/") for o in os.environ.get("ALLOWED_ORIGINS", "*").split(",") if o.strip()]
 ALLOWED_USERS = {int(x) for x in os.environ.get("ALLOWED_USER_IDS", "").split(",") if x.strip().isdigit()}
 MAX_MIN = int(os.environ.get("MAX_DURATION_MIN", "90"))
