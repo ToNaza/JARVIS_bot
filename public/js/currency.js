@@ -2,8 +2,11 @@ import { $, store } from './common.js';
 
 const MAIN = ['USD', 'EUR', 'UAH', 'RUB', 'BYN'];
 const FLAG = { USD: '🇺🇸', EUR: '🇪🇺', UAH: '🇺🇦', RUB: '🇷🇺', BYN: '🇧🇾' };
+const AUTO_MS = 5 * 60 * 1000; // автообновление, пока приложение открыто
 
 let data = null;
+let ready = false;
+let loading = false;
 let last = 'from'; // какое поле редактировали последним
 
 const parseNum = (s) => parseFloat(String(s).replace(/\s/g, '').replace(',', '.'));
@@ -19,6 +22,7 @@ function fmtRate(n) {
     : abs >= 1 ? { minimumFractionDigits: 2, maximumFractionDigits: 4 } : { maximumSignificantDigits: 4 };
   return n.toLocaleString('ru-RU', opts);
 }
+const hhmm = (ts) => new Date(ts).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
 
 function buildOptions(select, selected) {
   let names;
@@ -41,6 +45,7 @@ function buildOptions(select, selected) {
 function rate(from, to) { return data.rates[to] / data.rates[from]; }
 
 function recalc() {
+  if (!data) return;
   const from = $('#fromCur').value;
   const to = $('#toCur').value;
   const r = rate(from, to);
@@ -52,23 +57,44 @@ function recalc() {
     $('#fromVal').value = isNaN(v) ? '' : fmtAmount(v / r);
   }
   $('#rate').textContent = `1 ${from} = ${fmtRate(r)} ${to}`;
-  $('#rateInfo').textContent = `1 ${to} = ${fmtRate(1 / r)} ${from} · Курс справочный${data.updated ? ', обновлён: ' + data.updated : ''}`;
+  const src = data.live ? 'UAH и EUR — Monobank (середина покупки/продажи), остальные — суточные' : 'курсы обновляются раз в сутки';
+  $('#rateInfo').textContent = `1 ${to} = ${fmtRate(1 / r)} ${from} · обновлено ${hhmm(data.fetchedAt)} · ${src}`;
   store('from', from); store('to', to);
 }
 
-export async function initCurrency() {
+async function load(fresh) {
+  if (loading) return;
+  loading = true;
+  const btn = $('#refresh');
+  btn.disabled = true;
+  btn.textContent = '⏳ Обновляю…';
   try {
-    const r = await fetch('/api/rates');
+    const r = await fetch('/api/rates' + (fresh ? '?fresh=1&_=' + Date.now() : ''), { cache: 'no-store' });
     if (!r.ok) throw new Error();
-    data = await r.json();
+    const d = await r.json();
+    d.fetchedAt = Date.now();
+    data = d;
+    if (!ready) {
+      buildOptions($('#fromCur'), data.rates[store('from')] ? store('from') : 'USD');
+      buildOptions($('#toCur'), data.rates[store('to')] ? store('to') : 'UAH');
+      ready = true;
+    }
+    recalc();
   } catch {
-    $('#rate').textContent = 'Не удалось загрузить курсы';
-    $('#rateInfo').textContent = 'Проверьте интернет и откройте приложение заново.';
-    return;
+    if (!data) {
+      $('#rate').textContent = 'Не удалось загрузить курсы';
+      $('#rateInfo').textContent = 'Нажмите «Обновить» или проверьте интернет.';
+    } else {
+      $('#rateInfo').textContent = 'Не удалось обновить — показаны прежние курсы (' + hhmm(data.fetchedAt) + ').';
+    }
+  } finally {
+    loading = false;
+    btn.disabled = false;
+    btn.textContent = '🔄 Обновить';
   }
-  buildOptions($('#fromCur'), data.rates[store('from')] ? store('from') : 'USD');
-  buildOptions($('#toCur'), data.rates[store('to')] ? store('to') : 'UAH');
+}
 
+export function initCurrency() {
   $('#fromVal').addEventListener('input', () => { last = 'from'; recalc(); });
   $('#toVal').addEventListener('input', () => { last = 'to'; recalc(); });
   $('#fromCur').addEventListener('change', recalc);
@@ -77,5 +103,13 @@ export async function initCurrency() {
     const a = $('#fromCur').value; $('#fromCur').value = $('#toCur').value; $('#toCur').value = a;
     last = 'from'; recalc();
   });
-  recalc();
+  $('#refresh').addEventListener('click', () => load(true));
+
+  // автообновление: по таймеру и при возврате в приложение
+  setInterval(() => { if (!document.hidden) load(false); }, AUTO_MS);
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden && data && Date.now() - data.fetchedAt > 2 * 60 * 1000) load(false);
+  });
+
+  load(false);
 }

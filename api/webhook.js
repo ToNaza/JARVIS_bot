@@ -1,5 +1,5 @@
 // Вебхук бота (Vercel). Валюты считает сам, загрузки передаёт на Python-сервер.
-const { getRates, buildResults } = require('./_lib/rates');
+const { getRates, buildResults, stamp } = require('./_lib/rates');
 
 const TOKEN = process.env.BOT_TOKEN;
 const URL_RE = /https?:\/\/[^\s<>"]+/i;
@@ -49,10 +49,10 @@ async function reply(chatId, text, extra = {}) {
 
 async function handleRate(chatId, replyTo, text) {
   let data;
-  try { data = await getRates(); } catch { return reply(chatId, '⚠️ Не удалось получить курсы, попробуйте позже.', { reply_to_message_id: replyTo }); }
+  try { data = await getRates({ fresh: true }); } catch { return reply(chatId, '⚠️ Не удалось получить курсы, попробуйте позже.', { reply_to_message_id: replyTo }); }
   const res = buildResults(text, data.rates);
   if (!res) return reply(chatId, 'Пример: /rate 100 usd uah\nДоступны: usd, eur, uah, rub, byn и другие коды валют.', { reply_to_message_id: replyTo });
-  return reply(chatId, res.map((r) => r.text).join('\n\n'), { reply_to_message_id: replyTo });
+  return reply(chatId, res.map((r) => r.text).join('\n\n') + '\n\n' + stamp(data), { reply_to_message_id: replyTo });
 }
 
 async function handleMessage(msg) {
@@ -98,9 +98,9 @@ async function handleMessage(msg) {
   // В личке: "100 usd uah" без команды
   if (text.length <= 40 && /\d/.test(text)) {
     try {
-      const data = await getRates();
+      const data = await getRates({ fresh: true });
       const res = buildResults(text, data.rates);
-      if (res) return reply(chat.id, res.map((r) => r.text).join('\n\n'), { reply_to_message_id: msg.message_id });
+      if (res) return reply(chat.id, res.map((r) => r.text).join('\n\n') + '\n\n' + stamp(data), { reply_to_message_id: msg.message_id });
     } catch { /* ignore */ }
   }
 }
@@ -151,13 +151,13 @@ async function handleInline(q) {
   }
 
   let results = [];
-  let cache = 60;
+  let cache = 20;
   try {
     const data = await getRates();
     const res = buildResults(query, data.rates) || [];
     results = res.map((r, i) => ({
       type: 'article', id: 'c' + i, title: r.title, description: r.description,
-      input_message_content: { message_text: r.text },
+      input_message_content: { message_text: r.text + '\n\n' + stamp(data) },
     }));
     if (!results.length) { results = [hint('n', 'Не понял запрос', 'Пример: 100 usd uah  или  50 евро в грн')]; cache = 5; }
   } catch {
