@@ -40,6 +40,7 @@ TG_API = os.environ.get("TG_API_BASE", "https://api.telegram.org").rstrip("/")
 LIMIT_MB = float(os.environ.get("TG_FILE_LIMIT_MB", "49"))
 LIMIT = int(LIMIT_MB * 1024 * 1024)
 COOKIES = os.environ.get("COOKIES_FILE", "")
+GEO_BYPASS = os.environ.get("GEO_BYPASS_COUNTRY", "").strip().upper()  # например UA; не всегда помогает
 ALLOW_ANY = os.environ.get("ALLOW_ANY_DOMAIN", "0") == "1"
 FILES_DIR = Path(os.environ.get("FILES_DIR", "/tmp/tg-files"))
 LINK_TTL = 60 * 60
@@ -157,8 +158,15 @@ def download(url: str, kind: str, quality: str, audio_fmt: str, workdir: Path, j
         "progress_hooks": [hook],
         "match_filter": yt_dlp.utils.match_filter_func(f"!is_live & duration <=? {MAX_MIN * 60}"),
     }
+    # yt-dlp дописывает cookies обратно в файл, а секретные файлы Render только для чтения -> работаем с копией
+    # (копия лежит вне workdir, чтобы случайно не уйти в чат как «скачанный файл»)
+    cookie_copy = None
     if COOKIES and Path(COOKIES).exists():
-        opts["cookiefile"] = COOKIES
+        cookie_copy = Path(tempfile.gettempdir()) / f"ck_{uuid.uuid4().hex}.txt"
+        shutil.copyfile(COOKIES, cookie_copy)
+        opts["cookiefile"] = str(cookie_copy)
+    if GEO_BYPASS:
+        opts["geo_bypass_country"] = GEO_BYPASS
     if kind == "video":
         opts["format"] = video_format(quality)
         opts["merge_output_format"] = "mp4"
@@ -168,8 +176,12 @@ def download(url: str, kind: str, quality: str, audio_fmt: str, workdir: Path, j
             {"key": "FFmpegExtractAudio", "preferredcodec": audio_fmt, "preferredquality": "192"},
             {"key": "FFmpegMetadata", "add_metadata": True},
         ]
-    with yt_dlp.YoutubeDL(opts) as y:
-        info = y.extract_info(url, download=True)
+    try:
+        with yt_dlp.YoutubeDL(opts) as y:
+            info = y.extract_info(url, download=True)
+    finally:
+        if cookie_copy:
+            cookie_copy.unlink(missing_ok=True)
     if info and info.get("entries"):
         info = next((e for e in info["entries"] if e), None)
     if not info:
@@ -197,6 +209,9 @@ def user_message(e: Exception) -> str:
         return "Видео приватное или требует входа в аккаунт."
     if "unsupported url" in low:
         return "Эта ссылка не поддерживается."
+    if "tiktok" in low and ("not available" in low or "status code" in low):
+        return ("TikTok не отдал это видео: оно удалено, приватное или недоступно из региона/с IP сервера. "
+                "Проверьте, открывается ли ссылка у вас в браузере, и попробуйте другое видео.")
     if "does not pass filter" in low or "live" in low and "is_live" in low:
         return f"Видео слишком длинное (лимит {MAX_MIN} мин) или это прямой эфир."
     if "forbidden: bot can't initiate" in low or "chat not found" in low:
