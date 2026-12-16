@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+  <meta name="color-scheme" content="dark">
+  <title>Помощник</title>
+  <link rel="stylesheet" href="/css/style.css">
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <script src="/config.js"></script>
+</head>
+<body>
+<main>
+  <header class="top">
+    <h1>Помощник</h1>
+    <p>Конвертер файлов · валюты · загрузка по ссылке</p>
+  </header>
+
+  <div id="outside" class="notice" hidden>
+    Приложение открыто вне Telegram — загрузка по ссылкам и отправка в чат работать не будут.
+  </div>
+
+  <!-- 1. Конвертер файлов -->
+  <section class="card" id="card-convert">
+    <h2><span>🔄</span> Конвертер файлов</h2>
+
+    <div id="drop" class="drop" tabindex="0">
+      <p><b>Перетащите файлы сюда</b> или вставьте из буфера (Ctrl+V)</p>
+      <div class="row center">
+        <button id="pick" class="btn">Выбрать файлы</button>
+        <button id="paste" class="btn ghost">Вставить из буфера</button>
+      </div>
+      <input type="file" id="file" multiple hidden>
+    </div>
+
+    <ul id="files" class="files"></ul>
+
+    <div id="convActions" class="row between" hidden>
+      <label class="inline">Скорость / качество
+        <select id="preset">
+          <option value="fast">Быстро</option>
+          <option value="balanced" selected>Баланс</option>
+          <option value="quality">Качество</option>
+        </select>
+      </label>
+      <div class="row">
+        <button id="clear" class="btn ghost">Очистить</button>
+        <button id="convertAll" class="btn primary">Конвертировать</button>
+      </div>
+    </div>
+
+    <p class="hint">Конвертация идёт прямо на вашем устройстве — файлы никуда не загружаются. Изображения: PNG, JPG, WEBP, GIF, BMP, TIFF. Аудио: MP3, WAV, OGG, FLAC, M4A, AAC, OPUS. Видео: MP4, WEBM, MKV, MOV, AVI, GIF (+ вытащить звук).</p>
+  </section>
+
+  <!-- 2. Валюты -->
+  <section class="card" id="card-currency">
+    <h2><span>💱</span> Конвертер валют</h2>
+    <div class="cur">
+      <div class="col">
+        <select id="fromCur" aria-label="Из валюты"></select>
+        <input id="fromVal" inputmode="decimal" autocomplete="off" value="1">
+      </div>
+      <button id="swap" class="swap" aria-label="Поменять местами">⇄</button>
+      <div class="col">
+        <select id="toCur" aria-label="В валюту"></select>
+        <input id="toVal" inputmode="decimal" autocomplete="off">
+      </div>
+    </div>
+    <div class="rate" id="rate">Загружаю курсы…</div>
+    <div class="hint" id="rateInfo"></div>
+  </section>
+
+  <!-- 3. Скачивание -->
+  <section class="card" id="card-dl">
+    <h2><span>⬇️</span> Скачать по ссылке</h2>
+    <div class="row">
+      <input id="dlUrl" type="url" inputmode="url" placeholder="YouTube, TikTok, X, SoundCloud…" autocomplete="off">
+      <button id="dlPaste" class="btn ghost">Вставить</button>
+    </div>
+    <div class="seg" id="dlKind">
+      <button data-k="video" class="on">🎬 Видео</button>
+      <button data-k="audio">🎵 Аудио</button>
+    </div>
+    <label class="inline">Качество
+      <select id="dlQuality"></select>
+    </label>
+    <button id="dlGo" class="btn primary wide">Скачать</button>
+    <div id="dlStatus" class="status" hidden></div>
+    <p class="hint">Файл придёт в чат с ботом. В любом чате: <code>/dl ссылка</code>, <code>/mp3 ссылка</code> или <code>@бот ссылка</code>.</p>
+  </section>
+</main>
+
+<div id="toast" class="toast" hidden></div>
+<script type="module" src="/js/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,9 @@
+node_modules
+public/vendor
+public/config.js
+.env
+.env.*
+!.env.example
+.vercel
+__pycache__
+cookies.txt
