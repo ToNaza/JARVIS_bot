@@ -448,6 +448,25 @@ def api_upload(file: UploadFile = File(...), x_telegram_init_data: str = Header(
     return {"ok": True}
 
 
+@app.post("/api/stash")
+def api_stash(file: UploadFile = File(...), x_telegram_init_data: str = Header("")):
+    """Результат конвертации -> временная ссылка на 1 час (для кнопки «Сохранить» в Telegram)."""
+    require_user(x_telegram_init_data)
+    if not PUBLIC_URL:
+        raise HTTPException(400, "На сервере не задан PUBLIC_URL.")
+    token = uuid.uuid4().hex
+    d = FILES_DIR / token
+    d.mkdir(parents=True)
+    name = re.sub(r"[^\w.\- ()\[\]]+", "_", file.filename or "file").strip(". ") or "file"
+    dest = d / name
+    with open(dest, "wb") as out:
+        shutil.copyfileobj(file.file, out)
+    if dest.stat().st_size > 200 * 1024 * 1024:
+        shutil.rmtree(d, ignore_errors=True)
+        raise HTTPException(413, "Файл больше 200 МБ.")
+    return {"url": f"{PUBLIC_URL}/f/{token}/{quote(dest.name)}"}
+
+
 @app.post("/bot/job", status_code=202)
 def bot_job(j: BotJob, x_backend_secret: str = Header("")):
     """Вызывается вебхуком на Vercel (команды /dl, /mp3, inline)."""

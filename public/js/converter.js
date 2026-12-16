@@ -1,4 +1,4 @@
-import { $, api, esc, fmtSize, hasBackend, inTelegram, toast } from './common.js';
+import { $, api, esc, fmtSize, hasBackend, inTelegram, tg, toast } from './common.js';
 
 const AUDIO_EXT = ['mp3', 'wav', 'ogg', 'oga', 'flac', 'm4a', 'aac', 'opus', 'wma', 'aiff', 'aif', 'amr', 'mka'];
 const VIDEO_EXT = ['mp4', 'mov', 'mkv', 'avi', 'webm', 'flv', 'wmv', 'm4v', 'mpg', 'mpeg', '3gp', 'ts', 'mts', 'ogv'];
@@ -165,6 +165,21 @@ function saveBlob(blob, name) {
   document.body.append(a); a.click();
   setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 4000);
 }
+// В Telegram прямое скачивание blob не работает, поэтому: файл -> сервер -> временная ссылка -> нативный диалог загрузки
+async function saveFile(it, btn) {
+  const canNative = inTelegram && hasBackend && tg && typeof tg.downloadFile === 'function'
+    && tg.isVersionAtLeast && tg.isVersionAtLeast('8.0') && it.blob.size <= 200 * 1024 * 1024;
+  if (!canNative) return saveBlob(it.blob, it.outName);
+  btn.disabled = true;
+  toast('Готовлю файл…');
+  try {
+    const fd = new FormData();
+    fd.append('file', it.blob, it.outName);
+    const { url } = await api('/api/stash', { method: 'POST', form: fd });
+    tg.downloadFile({ url, file_name: it.outName });
+  } catch (e) { toast(e.message); }
+  btn.disabled = false;
+}
 async function shareBlob(it) {
   const f = new File([it.blob], it.outName, { type: it.blob.type });
   if (navigator.canShare && navigator.canShare({ files: [f] })) {
@@ -272,7 +287,7 @@ export function initConverter() {
     if (!it) return;
     const act = btn.dataset.act;
     if (act === 'del') { items = items.filter((x) => x !== it); render(); }
-    if (act === 'save') saveBlob(it.blob, it.outName);
+    if (act === 'save') saveFile(it, btn);
     if (act === 'share') shareBlob(it);
     if (act === 'chat') sendToChat(it, btn);
   });

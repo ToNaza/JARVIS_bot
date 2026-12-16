@@ -117,19 +117,27 @@ async function handleCallback(cq) {
   if (!ok) await reply(m.chat.id, '⚠️ Сервер загрузок не ответил, повторите через минуту.');
 }
 
+const hint = (id, title, description) => ({
+  type: 'article', id: 'hint_' + id, title, description,
+  input_message_content: { message_text: title },
+});
+
 async function handleInline(q) {
-  const me2 = await getMe();
   const query = (q.query || '').trim();
 
   if (!query) {
     return tg('answerInlineQuery', {
-      inline_query_id: q.id, results: [], cache_time: 5,
-      button: { text: 'Как пользоваться', start_parameter: 'help' },
+      inline_query_id: q.id, cache_time: 5, is_personal: true,
+      results: [
+        hint('1', '💱 Курс: например 100 usd uah', 'Допишите сумму и валюты'),
+        hint('2', '⬇️ Скачать: вставьте ссылку', 'YouTube, TikTok, X, SoundCloud…'),
+      ],
     });
   }
 
   const url = (query.match(URL_RE) || [])[0];
   if (url) {
+    const me2 = await getMe();
     const id = Date.now().toString(36);
     const kb = { inline_keyboard: [[{ text: '🤖 Открыть бота', url: `https://t.me/${me2.username}` }]] };
     const mk = (rid, title, what) => ({
@@ -143,6 +151,7 @@ async function handleInline(q) {
   }
 
   let results = [];
+  let cache = 60;
   try {
     const data = await getRates();
     const res = buildResults(query, data.rates) || [];
@@ -150,8 +159,12 @@ async function handleInline(q) {
       type: 'article', id: 'c' + i, title: r.title, description: r.description,
       input_message_content: { message_text: r.text },
     }));
-  } catch { /* пустой ответ */ }
-  return tg('answerInlineQuery', { inline_query_id: q.id, results, cache_time: 60, is_personal: false });
+    if (!results.length) { results = [hint('n', 'Не понял запрос', 'Пример: 100 usd uah  или  50 евро в грн')]; cache = 5; }
+  } catch {
+    results = [hint('e', 'Курсы временно недоступны', 'Попробуйте ещё раз через минуту')];
+    cache = 0;
+  }
+  return tg('answerInlineQuery', { inline_query_id: q.id, results, cache_time: cache, is_personal: false });
 }
 
 async function handleChosen(r) {
