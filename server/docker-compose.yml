@@ -1,0 +1,11 @@
+# Запуск на домашнем сервере:  docker compose up -d --build
+services:
+  jarvis:
+    build: .
+    container_name: jarvis-server
+    restart: unless-stopped        # поднимется сам после перезагрузки ноутбука
+    env_file: .env                 # создайте из home.env.example
+    ports:
+      - "127.0.0.1:8000:8000"      # только локально; наружу выводит Tailscale Funnel
+    volumes:
+      - ./secrets:/secrets:ro      # сюда можно положить cookies.txt (необязательно)
